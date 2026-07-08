@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>POV Image to Array Dönüştürücü</title>
+    <!-- Using Tailwind CSS for modern and responsive styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* CSS to ensure the pixelated preview remains blocky and doesn't blur */
+        .pixelated-canvas {
+            image-rendering: pixelated;
+            image-rendering: -moz-crisp-edges;
+            image-rendering: crisp-edges;
+            width: 100%;
+            max-width: 400px;
+            aspect-ratio: 1 / 1;
+            border: 1px solid #4B5563;
+            border-radius: 0.5rem;
+            background-color: #000; /* Black background to simulate night/LED off state */
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen p-6 font-sans">
+
+    <div class="max-w-5xl mx-auto">
+        <h1 class="text-3xl font-bold mb-2 text-blue-400">POV Bisiklet Jantı - Görsel Dönüştürücü</h1>
+        <p class="text-gray-400 mb-8">Yüklediğiniz görseli 16 LED yüksekliğine göre pikselleştirir ve RGB hex kodlarını C++ dizisi olarak üretir.</p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            
+            <!-- Left Column: Controls and Inputs -->
+            <div class="bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-700">
+                <h2 class="text-xl font-semibold mb-4 border-b border-gray-700 pb-2">Ayarlar</h2>
+                
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-2" for="imageInput">Görsel Yükle (Siyah arkaplan önerilir)</label>
+                    <input type="file" id="imageInput" accept="image/png, image/jpeg, image/jpg" 
+                           class="block w-full text-sm text-gray-400
+                                  file:mr-4 file:py-2 file:px-4
+                                  file:rounded-md file:border-0
+                                  file:text-sm file:font-semibold
+                                  file:bg-blue-600 file:text-white
+                                  hover:file:bg-blue-700 focus:outline-none cursor-pointer"/>
+                </div>
+
+                <div class="mb-6">
+                    <label class="block text-sm font-medium mb-2" for="sliceCount">Sütun Sayısı (Tekerleğin 360 derecelik dilimleri)</label>
+                    <input type="number" id="sliceCount" value="64" min="8" max="360" 
+                           class="w-full bg-gray-700 text-white rounded-md px-4 py-2 border border-gray-600 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-colors" />
+                    <p class="text-xs text-gray-400 mt-1">Önerilen: 64 veya 128 (Çözünürlüğü belirler)</p>
+                </div>
+
+                <button id="convertBtn" 
+                        class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-md transition-colors shadow-md disabled:opacity-50 disabled:cursor-not-allowed">
+                    Koda Dönüştür
+                </button>
+            </div>
+
+            <!-- Right Column: Visual Previews -->
+            <div class="bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-700">
+                <h2 class="text-xl font-semibold mb-4 border-b border-gray-700 pb-2">Önizleme (16 LED)</h2>
+                <div class="flex flex-col items-center justify-center min-h-[150px]">
+                    <span id="placeholderText" class="text-gray-500 italic">Görsel yüklendiğinde burada belirecektir.</span>
+                    <!-- The canvas actual size will be e.g., 64x16, but scaled up via CSS -->
+                    <canvas id="previewCanvas" class="pixelated-canvas hidden"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Constants ---
+        const LED_COUNT = 16; // Number of LEDs (Rows) in the POV setup
+
+        // --- DOM Elements ---
+        const imageInput = document.getElementById('imageInput');
+        const sliceCountInput = document.getElementById('sliceCount');
+        const convertBtn = document.getElementById('convertBtn');
+        const previewCanvas = document.getElementById('previewCanvas');
+        const placeholderText = document.getElementById('placeholderText');
+        
+        const ctx = previewCanvas.getContext('2d', { willReadFrequently: true });
+
+        // --- State Variables ---
+        let loadedImage = null; // Stores the HTMLImageElement
+
+        // --- Event Listeners ---
+        imageInput.addEventListener('change', handleImageUpload);
+        convertBtn.addEventListener('click', processImage);
+
+        // --- Functions ---
+
+        /**
+         * Reads the selected file and loads it into an Image object securely on client side.
+         */
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            // Security: Only process if it's an image
+            if (!file.type.startsWith('image/')) {
+                alert("Lütfen geçerli bir görsel dosyası yükleyin.");
+                return;
+            }
+
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    loadedImage = img;
+                    convertBtn.disabled = false;
+                    // Automatically process with default values upon upload
+                    processImage();
+                }
+                img.src = e.target.result;
+            }
+            
+            reader.readAsDataURL(file);
+        }
+
+        /**
+         * Main processing function. Crops the image to a square, scales it, and updates canvas.
+         */
+        function processImage() {
+            if (!loadedImage) {
+                alert("Lütfen önce bir görsel yükleyin.");
+                return;
+            }
+
+            const slices = parseInt(sliceCountInput.value) || 64;
+            
+            // Set canvas dimensions to the exact pixel matrix size (slices x 16 LEDs)
+            previewCanvas.width = slices;
+            previewCanvas.height = LED_COUNT;
+
+            // Disable anti-aliasing to keep pixels sharp when scaling down
+            ctx.imageSmoothingEnabled = false;
+
+            // Crop to square from center
+            const size = Math.min(loadedImage.width, loadedImage.height);
+            const sx = (loadedImage.width - size) / 2;
+            const sy = (loadedImage.height - size) / 2;
+
+            // Draw the loaded image onto the tiny canvas (crops to square and scales it down)
+            ctx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+            ctx.drawImage(loadedImage, sx, sy, size, size, 0, 0, slices, LED_COUNT);
+
+            // Update UI
+            placeholderText.classList.add('hidden');
+            previewCanvas.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
