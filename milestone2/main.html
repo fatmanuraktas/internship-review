@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>POV Wheel — Rotating White Beam</title>
+<style>
+  body {
+    margin: 0;
+    background: #111;
+    color: #ccc;
+    font-family: system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 20px;
+  }
+  canvas { cursor: pointer; }
+  .controls {
+    margin-top: 12px;
+    font-size: 14px;
+    display: flex;
+    gap: 24px;
+    align-items: center;
+  }
+  input[type=range] { width: 110px; vertical-align: middle; }
+</style>
+</head>
+<body>
+
+<canvas id="c" width="600" height="600"></canvas>
+<div class="controls">
+  <span>Click canvas to pause</span>
+  <label>Wheel <input type="range" id="spd" min="1" max="40" value="1" step="1"></label>
+  <label>Trail <input type="range" id="trail" min="2" max="40" value="13" step="1"></label>
+</div>
+
+<script src="main.js"></script>
+
+</body>
+</html>
